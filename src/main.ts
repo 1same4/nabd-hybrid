@@ -81,15 +81,20 @@ function render(): void {
 
   const hoursList = lang === 'ar' ? CLINIC_INFO.hoursAr : CLINIC_INFO.hoursEn;
   const addressText = lang === 'ar' ? CLINIC_INFO.addressAr : CLINIC_INFO.addressEn;
+  const prepText = lang === 'ar' ? CLINIC_INFO.preparationAr : CLINIC_INFO.preparationEn;
 
   const appEl = document.getElementById('app');
   if (!appEl) return;
 
   appEl.innerHTML = `
     <div class="page">
-      <header class="topbar">
+      <header class="topbar ${isOnline ? '' : 'is-offline'}">
         <div class="brand">
-          <div class="brand-mark">NH</div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+            </svg>
+          </div>
           <div>
             <h1>${escapeHtml(t.appTitle)} · ${escapeHtml(t.clinicName)}</h1>
             <p class="sub">${escapeHtml(t.subtitle)}</p>
@@ -108,23 +113,36 @@ function render(): void {
         </div>
       </header>
 
-      <div class="notice-bar">
-        <span>${escapeHtml(t.demoNotice)}</span>
-        ${!isFirebaseConfigured ? `<strong>${escapeHtml(t.firebaseNotConfigured)}</strong>` : ''}
-      </div>
+      ${
+        !isOnline
+          ? `<div class="offline-banner" data-testid="offline-banner">
+              <span class="dot"></span>
+              <span>${escapeHtml(t.offlineBanner)}</span>
+            </div>`
+          : ''
+      }
 
-      <div class="nano-bar">
-        <span class="badge ${nanoBadgeClass}" data-testid="nano-status-badge">${escapeHtml(nanoText)}</span>
-        ${
-          nanoStatus === 'downloadable' && nanoProgress === null
-            ? `<button type="button" class="btn btn-secondary" id="prepare-nano-btn">${escapeHtml(t.prepareNanoBtn)}</button>`
-            : ''
-        }
+      <div class="status-strip">
+        <div class="status-strip-left">
+          <span class="badge ${nanoBadgeClass}" data-testid="nano-status-badge">${escapeHtml(nanoText)}</span>
+          <span class="demo-pill">${escapeHtml(t.demoNotice)}</span>
+        </div>
+        <div>
+          ${
+            !isFirebaseConfigured
+              ? `<strong>${escapeHtml(t.firebaseNotConfigured)}</strong>`
+              : nanoStatus === 'downloadable' && nanoProgress === null
+                ? `<button type="button" class="btn btn-secondary" id="prepare-nano-btn">${escapeHtml(t.prepareNanoBtn)}</button>`
+                : ''
+          }
+        </div>
       </div>
 
       <main class="grid">
         <section class="card">
-          <h2>${escapeHtml(t.askTitle)}</h2>
+          <div class="card-head">
+            <h2>${escapeHtml(t.askTitle)}</h2>
+          </div>
           <p class="card-sub">${escapeHtml(t.askSubtitle)}</p>
 
           <div class="quick-prompts">
@@ -141,8 +159,8 @@ function render(): void {
               messages.length === 0
                 ? `<div class="msg msg-ai">${escapeHtml(
                     lang === 'ar'
-                      ? 'مرحباً بك في عيادة العلاج الطبيعي التجريبية! اسألني عن الدوام، الخدمات، الأسعار، أو العنوان.'
-                      : 'Welcome to Demo Physio Clinic! Ask me about working hours, physiotherapy services, demo prices, or clinic location.'
+                      ? 'مرحباً بك في مكتب استقبال المركز الصحي النائي. اسألني عن أوقات الدوام، لقاحات الأطفال، رعاية الأمومة، فحوصات المختبر، أو العنوان.'
+                      : 'Welcome to the Remote Health Center reception desk. Ask about clinic hours, childhood vaccinations, maternal care, basic lab fees, or directions.'
                   )}</div>`
                 : messages
                     .map((m) => {
@@ -155,13 +173,15 @@ function render(): void {
                           : m.source === 'in_cloud'
                             ? t.aiCloud
                             : '';
+                      const pillClass =
+                        m.source === 'on_device' ? 'meta-ondevice' : 'meta-cloud';
                       return `
                         <div class="msg msg-ai">
                           <div>${escapeHtml(m.text)}</div>
                           ${
                             srcLabel
-                              ? `<div class="msg-meta"><span>${escapeHtml(srcLabel)}</span>${
-                                  m.latencyMs ? `<span>· ${m.latencyMs} ms</span>` : ''
+                              ? `<div class="msg-meta"><span class="meta-pill ${pillClass}">${escapeHtml(srcLabel)}</span>${
+                                  m.latencyMs ? `<span>${m.latencyMs} ms</span>` : ''
                                 }</div>`
                               : ''
                           }
@@ -189,7 +209,9 @@ function render(): void {
         </section>
 
         <section class="card">
-          <h2>${escapeHtml(t.bookingTitle)}</h2>
+          <div class="card-head">
+            <h2>${escapeHtml(t.bookingTitle)}</h2>
+          </div>
           <p class="card-sub">${escapeHtml(t.bookingSubtitle)}</p>
 
           <form class="form-grid" id="booking-form">
@@ -269,6 +291,7 @@ function render(): void {
             <h3>${escapeHtml(t.addressLabel)}</h3>
             <p>${escapeHtml(addressText)}</p>
             <p><strong>${escapeHtml(CLINIC_INFO.phone)}</strong></p>
+            <p>${escapeHtml(prepText)}</p>
           </div>
           <div class="info-box">
             <h3>${escapeHtml(t.servicesLabel)}</h3>
@@ -276,7 +299,7 @@ function render(): void {
               ${CLINIC_INFO.services
                 .map(
                   (s) =>
-                    `<li>${escapeHtml(lang === 'ar' ? s.nameAr : s.nameEn)} — $${s.priceUsd} (${s.priceIqd})</li>`
+                    `<li>${escapeHtml(lang === 'ar' ? s.nameAr : s.nameEn)} — ${escapeHtml(lang === 'ar' ? s.feeAr : s.feeEn)}</li>`
                 )
                 .join('')}
             </ul>
@@ -285,7 +308,7 @@ function render(): void {
       </section>
 
       <footer class="footer">
-        Nabd Hybrid · Google #BuildHybridAI 2026 Hackathon · Apache-2.0 License
+        Nabd Hybrid · Built in Baghdad for Everywhere the Signal is Weak · Apache-2.0 Open Source
       </footer>
     </div>
   `;
@@ -360,7 +383,6 @@ async function handleAsk(question: string): Promise<void> {
   render();
 
   try {
-    // If Gemini Nano is downloadable and we're online, kick off download in background or wait if ready
     const result = await askClinicReception(question, lang);
     lastInferenceSource = result.source;
     messages.push({
@@ -375,8 +397,8 @@ async function handleAsk(question: string): Promise<void> {
       role: 'ai',
       text:
         lang === 'ar'
-          ? `تعذر الحصول على رد الذكاء الآن (${errMsg}). تأكد من تحميل Gemini Nano للعمل بلا نت أو توفر الاتصال.`
-          : `Could not generate a response right now (${errMsg}). Ensure Gemini Nano is downloaded for offline use or reconnect to the internet.`,
+          ? `تعذر الحصول على رد الذكاء الآن (${errMsg}). تأكد من تحميل Gemini Nano للعمل بلا نت أو عودة الاتصال.`
+          : `Could not generate a response right now (${errMsg}). Ensure Gemini Nano is cached for offline use or reconnect to the internet.`,
     });
   } finally {
     isAsking = false;
@@ -409,7 +431,6 @@ async function handleBookingSubmit(): Promise<void> {
     source: navigator.onLine ? 'online-direct' : 'offline-queue',
   };
 
-  // Always save to IndexedDB first so no booking is ever lost
   await saveLocalBooking(record);
   bookings = await listLocalBookings();
 
@@ -466,7 +487,6 @@ async function syncPendingBookings(showNoPendingMsg = false): Promise<void> {
       await markBookingSynced(item.clientId, docId);
       syncedCount += 1;
     } catch {
-      // Keep remaining items pending until next reconnect
       break;
     }
   }
