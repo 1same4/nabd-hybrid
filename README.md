@@ -28,7 +28,7 @@ mode: InferenceMode.PREFER_ON_DEVICE
        └── NO (unsupported browser / model not downloaded yet)
                   │
                   ▼
-           Automatic Cloud Fallback ──► Gemini Developer API (gemini-2.5-flash-lite) + Firebase App Check
+           Automatic Cloud Fallback ──► Gemini Developer API (gemini-3.5-flash-lite) + Firebase App Check
                                         result.response.inferenceSource === "in_cloud"
 ```
 

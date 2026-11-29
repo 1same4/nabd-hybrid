@@ -84,7 +84,7 @@ function initFirebaseServices(): void {
   hybridModel = getGenerativeModel(ai, {
     mode: InferenceMode.PREFER_ON_DEVICE,
     inCloudParams: {
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       systemInstruction: systemPrompt,
     },
     onDeviceParams: {
