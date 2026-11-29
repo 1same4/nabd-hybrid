@@ -1,0 +1,21 @@
+{
+  "name": "nabd-hybrid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline-first physiotherapy clinic reception powered by Firebase AI Logic Hybrid Inference (Gemini Nano on-device + Cloud fallback) and IndexedDB-to-Firestore booking sync.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

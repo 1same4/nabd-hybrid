@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Demo Physio Clinic booking requests (public demo write, validated fields, no arbitrary reads)
+    match /bookings/{bookingId} {
+      allow create: if request.resource.data.keys().hasAll([
+          'clientId', 'patientName', 'phone', 'preferredTime', 'reason', 'createdAt', 'source'
+        ])
+        && request.resource.data.patientName is string
+        && request.resource.data.patientName.size() >= 2
+        && request.resource.data.patientName.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 6
+        && request.resource.data.phone.size() <= 32
+        && request.resource.data.preferredTime is string
+        && request.resource.data.preferredTime.size() <= 80
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 2
+        && request.resource.data.reason.size() <= 500;
+
+      // Allow reading only the demo bookings list for verification in this public hackathon demo
+      allow read: if true;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
