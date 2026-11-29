@@ -9,7 +9,7 @@ import {
 } from 'firebase/ai';
 import {
   initializeAppCheck,
-  ReCaptchaV3Provider,
+  ReCaptchaEnterpriseProvider,
 } from 'firebase/app-check';
 import {
   getFirestore,
@@ -72,7 +72,7 @@ function initFirebaseServices(): void {
     }
 
     initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(recaptchaSiteKey || 'debug-mode-provider'),
+      provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey || 'debug-mode-provider'),
       isTokenAutoRefreshEnabled: true,
     });
   }
