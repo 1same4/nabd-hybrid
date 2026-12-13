@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pipeline, TextStreamer, env } from '@huggingface/transformers';
 import { buildSystemPrompt, GENERATION, MODELS } from './prompt.mjs';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url)); // works on Windows too
 const clinic = JSON.parse(fs.readFileSync(path.join(here, 'clinic-fictional.json'), 'utf8'));
 const { questions } = JSON.parse(fs.readFileSync(path.join(here, 'questions.json'), 'utf8'));
 env.cacheDir = path.join(here, '.model-cache');
