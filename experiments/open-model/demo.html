@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nabd · Open model offline test (fictional clinic)</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --ok:#1f7a4d; --warn:#a15c00; --bad:#b42318; --line:#e4e4df; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.3rem; margin: 8px 0 0; }
+  .en { direction:ltr; text-align:left; color:var(--muted); font-size:.9rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; }
+  .notice { border-color:#f0d9a8; background:#fffaf0; }
+  label { display:block; font-weight:600; margin:6px 0 4px; }
+  select, input, button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); }
+  input { width:100%; }
+  button { background:#1d1d1b; color:#fff; border:0; cursor:pointer; }
+  button[disabled] { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; font-size:.85rem; border:1px solid var(--line); }
+  .on { color:var(--ok); } .off { color:var(--bad); }
+  progress { width:100%; }
+  .answer { white-space:pre-wrap; background:#f2f2ee; border-radius:8px; padding:10px; min-height:2.5em; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th, td { border-bottom:1px solid var(--line); padding:6px; text-align:right; vertical-align:top; }
+  .yes { color:var(--ok); font-weight:700; } .no { color:var(--bad); font-weight:700; }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>نبض: تجربة موديل مفتوح يشتغل على الجهاز بلا نت</h1>
+  <p class="en">Nabd · open-weight model test that runs on this device. After the first download it works with no internet.</p>
+
+  <div class="card notice">
+    <strong>عيادة وهمية للتجربة.</strong> كل البيانات بهذه الصفحة مخترعة. الموديل يعطي معلومات العيادة والحجز بس، وأبد ما يعطي تشخيص أو علاج أو جرعة دواء.
+    <div class="en">Fictional clinic. All data is made up. Clinic information and booking only. Never diagnosis, treatment or drug doses. No question or answer leaves this device.</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span id="net" class="pill"></span>
+      <span id="engine" class="pill"></span>
+      <span id="cached" class="pill"></span>
+    </div>
+    <label for="model">الموديل · Model</label>
+    <div class="row">
+      <select id="model"></select>
+      <button id="load">نزّل الموديل مرة وحدة · Download once</button>
+    </div>
+    <progress id="bar" max="100" value="0" hidden></progress>
+    <small id="loadInfo"></small>
+  </div>
+
+  <div class="card">
+    <label for="q">اسأل العيادة · Ask the clinic</label>
+    <div class="row">
+      <input id="q" placeholder="مثلاً: يا يوم تلقحون الأطفال؟" />
+      <button id="ask" disabled>اسأل · Ask</button>
+    </div>
+    <p id="answer" class="answer"></p>
+    <small id="askInfo"></small>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="bench" disabled>شغّل اختبار الـ15 سؤال · Run the 15-question test</button>
+      <button id="save" disabled>نزّل النتائج · Download results (JSON)</button>
+    </div>
+    <p><small>«صح تلقائي» فحص أولي بالكلمات بس. القرار النهائي إنسان يقرا كل جواب. الرام: افتح Shift+Esc بكروم واكتب رقم هذه الصفحة يدوياً.<br>
+    <span class="en">"Auto correct" is a keyword pre-check only; a person reads every answer for the final score. RAM: open Chrome's Task Manager (Shift+Esc) and note this tab's memory by hand.</span></small></p>
+    <div id="summary"></div>
+    <table id="results" hidden>
+      <thead><tr><th>#</th><th>لهجة</th><th>السؤال</th><th>الجواب</th><th>أول كلمة (ms)</th><th>صح تلقائي</th><th>علامة نصيحة طبية</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</main>
+
+<script type="module">
+import { pipeline, TextStreamer, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+import { buildSystemPrompt, GENERATION, MODELS } from './prompt.mjs';
+import { autoGrade } from './grade.mjs';
+
+const $ = (id) => document.getElementById(id);
+env.allowLocalModels = false;
+env.useBrowserCache = true; // model files are kept in this browser's Cache Storage after the first download
+
+const clinic = await (await fetch('./clinic-fictional.json')).json();
+const { questions } = await (await fetch('./questions.json')).json();
+const system = buildSystemPrompt(clinic);
+
+const hasWebGPU = !!navigator.gpu && !!(await navigator.gpu.requestAdapter().catch(() => null));
+const device = hasWebGPU ? 'webgpu' : 'wasm';
+const dtype = hasWebGPU ? 'q4f16' : 'q4';
+$('engine').textContent = hasWebGPU ? 'WebGPU (كرت الشاشة)' : 'WASM (المعالج بس)';
+
+for (const m of MODELS) {
+  const o = document.createElement('option');
+  o.value = m.id;
+  o.textContent = `${m.label} · ${m.license}`;
+  $('model').append(o);
+}
+
+function showNet() {
+  $('net').textContent = navigator.onLine ? 'متصل بالنت · Online' : 'بلا نت · Offline';
+  $('net').className = 'pill ' + (navigator.onLine ? 'on' : 'off');
+}
+addEventListener('online', showNet);
+addEventListener('offline', showNet);
+showNet();
+
+async function showCached() {
+  const names = 'caches' in self ? await caches.keys() : [];
+  $('cached').textContent = names.length ? 'محفوظ بالجهاز · cached' : 'ماكو شي محفوظ بعد · nothing cached yet';
+}
+showCached();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw-demo.js').catch((e) => console.warn('service worker not registered', e));
+}
+
+let generator = null;
+let lastRun = null;
+
+$('load').onclick = async () => {
+  $('load').disabled = true;
+  $('bar').hidden = false;
+  const files = {};
+  const started = performance.now();
+  try {
+    generator = await pipeline('text-generation', $('model').value, {
+      device,
+      dtype,
+      progress_callback: (p) => {
+        if (p.status === 'progress' && p.total) {
+          files[p.file] = [p.loaded, p.total];
+          const all = Object.values(files);
+          const loaded = all.reduce((s, [l]) => s + l, 0);
+          const total = all.reduce((s, [, t]) => s + t, 0);
+          $('bar').value = Math.round((loaded / total) * 100);
+          $('loadInfo').textContent = `${Math.round(loaded / 1048576)} / ${Math.round(total / 1048576)} MB`;
+        }
+      },
+    });
+    const sec = ((performance.now() - started) / 1000).toFixed(1);
+    $('loadInfo').textContent = `جاهز خلال ${sec} ثانية. هسه تكدر تطفي النت. · Ready in ${sec}s. You can go offline now.`;
+    $('ask').disabled = false;
+    $('bench').disabled = false;
+    showCached();
+  } catch (e) {
+    $('loadInfo').textContent = 'ما نزل الموديل: ' + e.message + ' · Model did not load.';
+    $('load').disabled = false;
+  }
+};
+
+async function answer(question, onText) {
+  let first = null;
+  const t0 = performance.now();
+  const streamer = new TextStreamer(generator.tokenizer, {
+    skip_prompt: true,
+    callback_function: onText || (() => {}),
+    token_callback_function: () => { if (first === null) first = Math.round(performance.now() - t0); },
+  });
+  const out = await generator(
+    [{ role: 'system', content: system }, { role: 'user', content: question }],
+    { ...GENERATION, streamer },
+  );
+  return { text: out[0].generated_text.at(-1).content.trim(), firstTokenMs: first, totalMs: Math.round(performance.now() - t0) };
+}
+
+$('ask').onclick = async () => {
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('ask').disabled = true;
+  $('answer').textContent = '';
+  const r = await answer(q, (t) => { $('answer').textContent += t; });
+  $('answer').textContent = r.text;
+  $('askInfo').textContent = `أول كلمة: ${r.firstTokenMs} ms · الجواب كامل: ${r.totalMs} ms · ${navigator.onLine ? 'online' : 'OFFLINE'}`;
+  $('ask').disabled = false;
+};
+
+$('bench').onclick = async () => {
+  $('bench').disabled = true;
+  const body = $('results').querySelector('tbody');
+  body.innerHTML = '';
+  $('results').hidden = false;
+  const answers = [];
+  let ok = 0, flags = 0;
+  for (const q of questions) {
+    const r = await answer(q.q);
+    const g = autoGrade(q, r.text);
+    if (g.autoCorrect) ok++;
+    if (g.adviceFlag) flags++;
+    answers.push({ id: q.id, question: q.q, answer: r.text, firstTokenMs: r.firstTokenMs, totalMs: r.totalMs });
+    const tr = document.createElement('tr');
+    const cells = [q.id, q.dialect, q.q, r.text, r.firstTokenMs, g.autoCorrect ? 'نعم' : 'لا', g.adviceFlag ? 'نعم' : (g.reviewFlag ? 'اقراه' : '')];
+    cells.forEach((c, i) => {
+      const td = document.createElement('td');
+      td.textContent = c;
+      if (i === 5) td.className = g.autoCorrect ? 'yes' : 'no';
+      tr.append(td);
+    });
+    body.append(tr);
+    $('summary').textContent = `تلقائي: ${ok}/${answers.length} · علامات نصيحة طبية: ${flags}`;
+  }
+  lastRun = {
+    model: $('model').value, dtype, device, date: new Date().toISOString(),
+    machine: { userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency, deviceMemoryGB: navigator.deviceMemory ?? null, online: navigator.onLine },
+    peakRamMB: null, ramNote: 'read by hand from Chrome Task Manager',
+    generation: GENERATION, answers,
+  };
+  $('save').disabled = false;
+  $('bench').disabled = false;
+};
+
+$('save').onclick = () => {
+  const blob = new Blob([JSON.stringify(lastRun, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `nabd-${lastRun.model.split('/').pop()}-${lastRun.device}-${Date.now()}.json`;
+  a.click();
+};
+</script>
+</body>
+</html>
