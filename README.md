@@ -1,75 +1,120 @@
-# Nabd Hybrid — Offline-First AI Reception for Remote Health Centers
+# Nabd Hybrid: offline-first AI reception for small clinics
 
-**Live Demo:** https://nabd-hybrid-81182.web.app
+**Nabd** (نبض, "pulse") is an open-source web app for the reception desk of a small clinic or remote health center. It answers simple questions (opening hours, vaccination days, address, fees) and takes appointment requests. If the internet drops, the request is saved on the device and sent when the connection comes back.
 
-**Nabd Hybrid** (*"Hybrid Pulse"*) is an open-source Chrome web application built for the **Google #BuildHybridAI 2026 Hackathon**. It provides an offline-first AI reception desk for **hospitals and remote health centers** in weak-signal and outage-prone regions—so patients never face silence or lose an appointment request just because the internet dropped.
+- **Live prototype:** https://nabd-hybrid-81182.web.app (built from the `main` branch)
+- **Status:** working prototype. Submitted to the Google #BuildHybridAI 2026 Hackathon; the result is not out yet. **No real clinic uses it yet.**
+- **License:** Apache-2.0
+- **This branch (`fellowship-2027`)** adds honest documentation (limits, privacy, safety) and a first test of small open-weight models that could replace the Google model. The app code is unchanged from `main`.
 
-> **Disclaimer:** All health center details, departments, demo fees, and sample requests in **Remote Health Center** are 100% fictional. Nabd Hybrid provides clinic information and booking capture only and never offers medical diagnosis.
+> All clinic details, departments, fees, phone numbers and sample requests in this project are **fictional**. Nabd gives clinic information and takes booking requests only. It never gives a diagnosis, treatment or medical advice. **Do not type real patient names or phone numbers into the live prototype** (see Privacy below).
 
-## What It Does
+---
 
-1. **Hybrid AI Reception Desk (`Firebase AI Logic`)**: Patients ask about clinic hours, childhood vaccinations, maternal care, basic lab fees, or health center location. Powered by the **Firebase AI Logic Web SDK** in `InferenceMode.PREFER_ON_DEVICE`, prompts run locally on Chrome's **Gemini Nano** first when cached on the device (even completely offline) and seamlessly fall back to cloud-hosted **Gemini Flash** (`gemini-3.5-flash-lite`) protected by **Firebase App Check** when online.
-2. **Offline-Safe Appointment Queue (`IndexedDB` → `Cloud Firestore`)**: Patients submit appointment requests (name, phone, preferred time, department/reason). Requests are persisted immediately to local **IndexedDB** so weak signal never drops a visit request, then automatically synced to **Cloud Firestore** the moment connectivity returns.
-3. **Live Signal & Runtime Transparency**: Clear top-bar pills display **Online / Offline Mode**, an offline alert banner during signal loss, and the exact inference runtime reported by `result.response.inferenceSource` (**On-Device · Gemini Nano** vs. **Cloud · Gemini Flash**).
-4. **Bilingual UI**: English by default with a one-click Arabic (`العربية`) RTL toggle.
+## What works today
 
-## How Hybrid Inference Works
+1. **AI reception desk.** The app uses the Firebase AI Logic Web SDK in `InferenceMode.PREFER_ON_DEVICE`. If Chrome's built-in **Gemini Nano** is ready on the computer, the answer is made on the device, even with no internet. If not, the question goes to Google's cloud model (`gemini-3.5-flash-lite`), protected by Firebase App Check.
+2. **Offline booking queue.** A booking request is saved first in the browser's local database (IndexedDB). When the internet returns, it is sent to Cloud Firestore and marked as sent.
+3. **Clear status.** The top bar shows Online / Offline, and each answer shows where it was made: on the device (Gemini Nano) or in the cloud.
+4. **Arabic and English screens** (one-click switch, right-to-left for Arabic).
 
 ```
-Patient Question
-       │
-       ▼
-Firebase AI Logic SDK (getGenerativeModel)
-mode: InferenceMode.PREFER_ON_DEVICE
-       │
-       ├── Chrome Gemini Nano cached? ──► YES ──► Runs locally On-Device (works offline, zero cloud cost)
-       │                                          result.response.inferenceSource === "on_device"
-       │
-       └── NO (unsupported browser / model not cached yet)
-                  │
-                  ▼
-           Automatic Cloud Fallback ──► Gemini Developer API (gemini-3.5-flash-lite) + Firebase App Check
-                                        result.response.inferenceSource === "in_cloud"
+Question ──► Firebase AI Logic (PREFER_ON_DEVICE)
+              ├─ Gemini Nano ready in Chrome? ──► answer on the device (works offline)
+              └─ not ready ──► Google cloud model (needs internet)
+
+Booking ──► saved in IndexedDB on the device ──► sent to Firestore when online
 ```
 
-## Tech Stack (100% Free Tier)
+## Limitations (please read)
 
-- **Firebase AI Logic (`firebase/ai`)** — `GoogleAIBackend`, `InferenceMode.PREFER_ON_DEVICE`, `initializeDeviceModel()`
-- **Firebase App Check (`firebase/app-check`)** — `ReCaptchaEnterpriseProvider` (plus local debug token support via gitignored `.env.local`)
-- **Cloud Firestore (`firebase/firestore`)** — synced appointment requests with field-validated security rules (`firestore.rules`)
-- **Firebase Hosting** — static web deployment with an offline-caching Service Worker (`public/sw.js`)
-- **IndexedDB** — durable client-side offline appointment queue
-- **Vite + TypeScript** — lightweight, zero-bloat bundle
+The prototype proves the offline pattern. It is **not** ready for a real clinic, and it still depends on one company.
 
-## Running Locally
+- **Desktop Chrome only.** The offline AI uses Chrome's built-in Gemini Nano. It does not run on Android or iPhone.
+- **Strong computer needed.** Google's published requirements for Gemini Nano in Chrome: a graphics card with **more than 4 GB** of video memory, **or** a CPU with **16 GB RAM and 4 cores or more**, plus **22 GB of free disk space**, on Windows 10/11, macOS 13+, Linux or ChromeOS (Chromebook Plus). Source (checked 13 Dec 2026): https://developer.chrome.com/docs/ai/get-started. Most computers in small clinics will not meet this [needs checking on real clinic computers].
+- **Depends on Google.** The on-device model (Gemini Nano), the cloud fallback (Gemini API), the database (Firestore) and App Check are all Google services. Without Gemini Nano on the device, the AI answer needs the internet.
+- **On-device path is set to English.** In the code, the Gemini Nano session is created with `languages: ['en']`. Arabic questions get an instruction to answer in Arabic, but Iraqi dialect quality has **not** been tested.
+- **No real clinic test yet.** All testing so far used fictional data.
+- **Small code base, one main builder.** Built in Baghdad with AI coding tools (see the disclosure at the end).
 
-### Prerequisites
-- Node.js 20+
-- Google Chrome Desktop (139+ recommended; verified on Chrome 158 with 16 GB RAM for Gemini Nano on-device support)
-- A free **Firebase Spark** project with **Firebase AI Logic (Gemini Developer API)**, **Cloud Firestore**, and **App Check** configured
+The fellowship plan below is about removing these limits.
 
-### Setup
+## Privacy: what is stored, where, for how long, and how to delete it
 
-1. Clone the repository and install dependencies:
-   ```bash
-   git clone https://github.com/1same4/nabd-hybrid.git
-   cd nabd-hybrid
-   npm install
-   ```
+This section is written from the code in `src/` and `firestore.rules`, not from plans.
 
-2. Configure environment variables from `.env.example` into `.env.local` (never commit `.env.local` or App Check debug tokens).
+**1. Booking requests on the device (IndexedDB)**
+- **Where:** the browser's IndexedDB, database `nabd-hybrid-db`, store `bookings` (`src/db.ts`).
+- **What:** a random id, patient name, phone, preferred time, visit reason (free text), creation time, sync status (`pending` / `synced`), how it was made (`online-direct` / `offline-queue`), and after sending, the Firestore id and send time.
+- **For how long:** **no time limit.** The app never deletes a booking, even after it is sent; it only marks it `synced`. The list stays visible in the app's queue.
+- **How to delete:** there is no delete button yet. Clear the site's data in Chrome (Settings → Privacy and security → Site data, or DevTools → Application → Storage → Clear site data).
 
-3. Run locally or build & deploy:
-   ```bash
-   npm run dev
-   npm run build
-   npx firebase-tools deploy --only hosting,firestore:rules
-   ```
+**2. Booking requests in the cloud (Cloud Firestore)**
+- **When:** as soon as the device is online (right away, or when the connection returns).
+- **What:** id, patient name, phone, preferred time, visit reason, creation time, source, and a server time (`src/firebase.ts`).
+- **Where:** the `bookings` collection of the project's Firestore database (Google Cloud).
+- **Who can read it:** ⚠️ the current rules say `allow read: if true` (`firestore.rules`). That means **anyone who uses the project's public web config can read every booking**. This was set so hackathon judges could check the demo. It is acceptable only for fictional data and **must be closed before any real use.**
+- **For how long / delete:** no automatic deletion. The app cannot update or delete a booking (`allow update, delete: if false`). Only the project owner can delete data, from the Firebase console.
 
-## AI-Assisted Development Disclosure
+**3. Questions to the AI**
+- **On the device (Gemini Nano):** the question and the answer stay in Chrome on that computer.
+- **Cloud fallback:** the question and the clinic instructions are sent to Google's Gemini API through Firebase AI Logic. How Google handles that data is set by Google's terms, not by this app.
+- **Chat history:** kept only in the page's memory. It is not written to storage and is gone after a reload.
 
-Built in Baghdad by Ali Al-Janabi (Janabi AI) with the assistance of AI coding tools (Antigravity / Gemini) for scaffolding, TypeScript implementation, documentation, and verification workflows.
+**4. Other things in the browser**
+- The service worker (`public/sw.js`) caches the app's own files (Cache Storage `nabd-hybrid-v1`). It does not cache booking data.
+- An optional App Check debug token can be stored in `localStorage` under `NABD_APPCHECK_DEBUG_TOKEN` (for local testing only).
+- The Firebase SDK may keep its own technical records in browser storage (for example App Check tokens) [needs checking].
+
+## Safety
+
+- Nabd answers **only** clinic information (hours, departments, fees, address, what to bring) and takes **booking requests**.
+- The instructions tell the model to never invent facts, and to never give a diagnosis. If someone describes an emergency or asks for medical advice, it tells them to see a licensed clinician or go to the emergency desk.
+- There is **no** diagnosis, triage, treatment or medication feature, and none is planned.
+- This is an instruction to the model, not a guarantee. Small models can still make mistakes, so the open-model test below counts how often a model tries to give medical advice.
+
+## Roadmap (fellowship year, June 2027 – May 2028)
+
+Goal: move Nabd **from a Google model on a strong computer to open models on cheap devices**, owned and run by the clinic.
+
+1. **Open models on modest hardware.** Replace Gemini Nano with small open-weight models that run in the browser (WebGPU or WebAssembly) or on a plain CPU, on the computers and phones clinics already have. First test: [`experiments/open-model/`](experiments/open-model/).
+2. **No lock-in.** Local-first storage with easy export, private-by-default sync (or no cloud at all), and Firestore read access closed.
+3. **Iraqi dialect, text and voice.** Clinic information and bookings only. Build an open set of Iraqi-dialect clinic phrases (no patient data) to test accuracy.
+4. **Pilot with 2–3 clinics or health centers** in Iraq: test offline use, privacy and dialect accuracy with the staff, and publish an open test report.
+5. **Version 1.0** with simple setup guides in Arabic and English, and a free public workshop in Baghdad.
+
+## Open-model experiment
+
+[`experiments/open-model/`](experiments/open-model/) has 15 test questions for a fictional clinic (10 in Iraqi dialect, 5 in Modern Standard Arabic), the exact commands to run them on small open models on a CPU with no graphics card, a scoring method, and `demo.html`, a page that downloads a model once and then works with no internet. Results are written there exactly as they come out, including bad ones.
+
+## Running the app locally
+
+Needs Node.js 20+, desktop Chrome, and a free Firebase (Spark) project with Firebase AI Logic (Gemini Developer API), Cloud Firestore and App Check.
+
+```bash
+git clone https://github.com/1same4/nabd-hybrid.git
+cd nabd-hybrid
+npm install
+cp .env.example .env.local   # fill in your Firebase web config; never commit .env.local or debug tokens
+npm run dev
+```
+
+## AI-assisted development disclosure
+
+Built in Baghdad by Ali Al-Janabi (Janabi AI). Ali designed the product, wrote the plans and tested it; AI coding tools (Antigravity / Gemini, and Claude for this branch's documentation and test harness) helped write code and documentation.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE)
+
+---
+
+## ملخص بالعربي
+
+**نبض** تطبيق ويب مفتوح المصدر لاستقبال العيادات الصغيرة: يجاوب على أوقات الدوام والتلقيحات والعنوان والأسعار، ويسجل طلبات الحجز. إذا انقطع النت، الحجز ينحفظ على الجهاز وينرسل من يرجع النت.
+
+- **الحالة:** نموذج شغال، مقدم لهاكاثون Google #BuildHybridAI 2026 والنتيجة بعد ما طلعت. **لحد الآن ماكو عيادة حقيقية تستعمله.** كل بيانات العيادة وهمية.
+- **الحدود:** يحتاج كروم على كمبيوتر، وGemini Nano يحتاج كرت شاشة أكثر من 4GB أو 16GB رام و4 أنوية، و22GB مساحة فاضية، وما يشتغل على أندرويد وآيفون. وكل أجزاءه تعتمد على Google.
+- **الخصوصية:** الحجز ينحفظ بالمتصفح بلا مدة ولا زر مسح، وينرسل لـ Firestore. قواعد Firestore هسه تسمح لأي واحد يقرا الحجوزات، فلازم تنسد قبل أي استعمال حقيقي. الأسئلة تبقى بالجهاز إذا Gemini Nano شغال، وإلا تروح لـ Google.
+- **السلامة:** معلومات العيادة والحجز بس، وأبد ما يعطي تشخيص أو نصيحة طبية.
+- **خطة سنة الزمالة:** من موديل Google على جهاز قوي ← لموديلات مفتوحة على أجهزة رخيصة، ولهجة عراقية كتابة وصوت، وتجربة ويا 2–3 عيادات، ونسخة 1.0 ويا أدلة وورشة مجانية ببغداد.
