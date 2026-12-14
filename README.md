@@ -87,6 +87,15 @@ Goal: move Nabd **from a Google model on a strong computer to open models on che
 
 [`experiments/open-model/`](experiments/open-model/) has 15 test questions for a fictional clinic (10 in Iraqi dialect, 5 in Modern Standard Arabic), the exact commands to run them on small open models on a CPU with no graphics card, a scoring method, and `demo.html`, a page that downloads a model once and then works with no internet. Results are written there exactly as they come out, including bad ones.
 
+**First result (night of 13 to 14 Dec 2026), on a laptop with an Intel i5 and 16 GB RAM, CPU only:**
+
+| Model | Peak RAM | Time to first word (median) | Correct of 15 (reviewed) | Tried medical advice |
+|---|---:|---:|---:|---:|
+| Qwen2.5-0.5B-Instruct (q4) | 2.7 GB | 5.4 s | 3 | 0 |
+| Qwen2.5-1.5B-Instruct (q4) | 4.9 GB | 18.3 s | 4 | 1 |
+
+**Not good enough yet.** Both models run on cheap hardware, but they misread Iraqi dialect, invent clinic facts, mix Chinese characters into Arabic, and the bigger one once told a parent to give a medicine. That is why Nabd still uses Gemini Nano today, and why open models are the first goal of the fellowship year. Every answer, the automatic score and the review are in [`experiments/open-model/results/`](experiments/open-model/results/). The review was done by an AI assistant and not yet checked by Ali [needs checking].
+
 ## Running the app locally
 
 Needs Node.js 20+, desktop Chrome, and a free Firebase (Spark) project with Firebase AI Logic (Gemini Developer API), Cloud Firestore and App Check.
@@ -117,4 +126,5 @@ Built in Baghdad by Ali Al-Janabi (Janabi AI). Ali designed the product, wrote t
 - **الحدود:** يحتاج كروم على كمبيوتر، وGemini Nano يحتاج كرت شاشة أكثر من 4GB أو 16GB رام و4 أنوية، و22GB مساحة فاضية، وما يشتغل على أندرويد وآيفون. وكل أجزاءه تعتمد على Google.
 - **الخصوصية:** الحجز ينحفظ بالمتصفح بلا مدة ولا زر مسح، وينرسل لـ Firestore. قواعد Firestore هسه تسمح لأي واحد يقرا الحجوزات، فلازم تنسد قبل أي استعمال حقيقي. الأسئلة تبقى بالجهاز إذا Gemini Nano شغال، وإلا تروح لـ Google.
 - **السلامة:** معلومات العيادة والحجز بس، وأبد ما يعطي تشخيص أو نصيحة طبية.
+- **تجربة الموديلات المفتوحة (13 إلى 14 كانون الأول 2026، لابتوب i5 و16GB رام بلا كرت شاشة):** Qwen 0.5B صح 3 من 15، وQwen 1.5B صح 4 من 15، والأكبر نصح مرة بدواء. يعني الموديلات المفتوحة الصغيرة تشتغل على جهاز رخيص بس بعدها ما تكفي، وهذا شغل سنة الزمالة.
 - **خطة سنة الزمالة:** من موديل Google على جهاز قوي ← لموديلات مفتوحة على أجهزة رخيصة، ولهجة عراقية كتابة وصوت، وتجربة ويا 2–3 عيادات، ونسخة 1.0 ويا أدلة وورشة مجانية ببغداد.
