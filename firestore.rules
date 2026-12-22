@@ -19,8 +19,8 @@ service cloud.firestore {
         && request.resource.data.reason.size() >= 2
         && request.resource.data.reason.size() <= 500;
 
-      // Allow reading only the demo bookings list for verification in this public hackathon demo
-      allow read: if true;
+      // Public reads disabled (approved by Ali 2026-12-23); create-only demo bookings
+      allow read: if false;
       allow update, delete: if false;
     }
 
